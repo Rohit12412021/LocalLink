@@ -238,11 +238,12 @@ export class AuthService {
       emailVerificationToken: token,
       emailVerificationExpiry: new Date(Date.now() + EMAIL_VERIFY_TTL_MS),
     });
-    await this.notificationsService.sendVerificationEmail(
+    // Fire-and-forget
+    this.notificationsService.sendVerificationEmail(
       user.email,
       user.name,
       token,
-    );
+    ).catch(err => console.error('[Auth] sendVerificationEmail failed:', err?.message));
 
     return { message: 'Verification email sent successfully' };
   }
@@ -266,15 +267,15 @@ export class AuthService {
       passwordResetExpiry: resetTokenExpiry,
     });
 
-    await this.notificationsService.sendPasswordResetEmail(
+    // Fire-and-forget — never let email failure cause a 500
+    this.notificationsService.sendPasswordResetEmail(
       user.email,
       user.name,
       resetToken,
-    );
+    ).catch(err => console.error('[Auth] sendPasswordResetEmail failed:', err?.message));
 
     return {
-      message:
-        'If an account exists with this email, a password reset link has been sent.',
+      message: 'If an account exists with this email, a password reset link has been sent.',
     };
   }
 
@@ -299,10 +300,11 @@ export class AuthService {
       passwordResetExpiry: null,
     });
 
-    await this.notificationsService.sendPasswordChangedEmail(
+    // Fire-and-forget
+    this.notificationsService.sendPasswordChangedEmail(
       user.email,
       user.name,
-    );
+    ).catch(err => console.error('[Auth] sendPasswordChangedEmail failed:', err?.message));
 
     return { message: 'Password has been reset successfully' };
   }
