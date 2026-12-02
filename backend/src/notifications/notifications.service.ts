@@ -3,6 +3,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import * as nodemailer from 'nodemailer';
 import { Resend } from 'resend';
+import { BrevoClient } from '@getbrevo/brevo';
 import { SocketGateway } from './socket.gateway';
 import { NotificationEntity } from './entities/notification.entity';
 
@@ -19,6 +20,7 @@ export type CreateNotificationInput = {
 export class NotificationsService implements OnModuleInit {
   private readonly logger = new Logger(NotificationsService.name);
   private resend: Resend | null = null;
+  private brevo: BrevoClient | null = null;
   private transporter: nodemailer.Transporter | null = null;
   private emailMode: string = 'disabled';
 
@@ -29,7 +31,30 @@ export class NotificationsService implements OnModuleInit {
   ) {}
 
   async onModuleInit() {
-    // ── Priority 1: SMTP (Brevo/any provider — works on Render port 587) ─
+    // ── Priority 1: Brevo API (HTTP, no IP restriction, 300/day free) ─────
+    const brevoKey = process.env.BREVO_API_KEY?.trim();
+    if (brevoKey) {
+      try {
+        const apiInstance = new BrevoClient({ apiKey: brevoKey });
+        this.brevo = apiInstance;
+        this.emailMode = 'brevo';
+        this.logger.log('[Email] Brevo API ready ✓');
+        return;
+      } catch (err: any) {
+        this.logger.error(`[Email] Brevo init failed: ${err.message}`);
+      }
+    }
+
+    // ── Priority 2: Resend API ────────────────────────────────────────────
+    const resendKey = process.env.RESEND_API_KEY?.trim();
+    if (resendKey) {
+      this.resend = new Resend(resendKey);
+      this.emailMode = 'resend';
+      this.logger.log('[Email] Resend API ready ✓');
+      return;
+    }
+
+    // ── Priority 3: SMTP ──────────────────────────────────────────────────
     const smtpHost = process.env.SMTP_HOST?.trim();
     const smtpUser = process.env.SMTP_USER?.trim();
     const smtpPass = process.env.SMTP_PASS?.trim();
@@ -49,29 +74,22 @@ export class NotificationsService implements OnModuleInit {
         await t.verify();
         this.transporter = t;
         this.emailMode = 'smtp';
-        this.logger.log(`[Email] SMTP ready → ${smtpHost} (${smtpUser})`);
+        this.logger.log(`[Email] SMTP ready → ${smtpHost}`);
         return;
       } catch (err: any) {
         this.logger.error(`[Email] SMTP failed: ${err.message}`);
       }
     }
 
-    // ── Priority 2: Resend API (HTTP, no ports needed) ─────────────────
-    const resendKey = process.env.RESEND_API_KEY?.trim();
-    if (resendKey) {
-      this.resend = new Resend(resendKey);
-      this.emailMode = 'resend';
-      this.logger.log('[Email] Resend API ready ✓');
-      return;
-    }
-
     this.emailMode = 'disabled';
-    this.logger.error('[Email] ⚠️  No email transport. Set SMTP_HOST/SMTP_USER/SMTP_PASS or RESEND_API_KEY.');
+    this.logger.error('[Email] ⚠️  No email transport. Set BREVO_API_KEY or RESEND_API_KEY in Render.');
   }
 
   private get fromAddress(): string {
+    if (this.emailMode === 'brevo') {
+      return process.env.EMAIL_FROM || process.env.SMTP_FROM || 'rakffffsh9467543090@gmail.com';
+    }
     if (this.emailMode === 'resend') {
-      // Use EMAIL_FROM if set, otherwise Resend's shared domain (works without domain verification)
       return process.env.EMAIL_FROM || 'LocalLink <onboarding@resend.dev>';
     }
     return process.env.SMTP_FROM || `LocalLink <${process.env.SMTP_USER || 'noreply@locallink.app'}>`;
@@ -82,20 +100,33 @@ export class NotificationsService implements OnModuleInit {
   }
 
   private async sendEmail(to: string, subject: string, html: string): Promise<void> {
-    // ── Resend (HTTP API — no ports, no SSL issues, works everywhere) ──────
+    // ── Brevo API (HTTP, no IP restrictions, 300/day free, sends to anyone) ─
+    if (this.emailMode === 'brevo' && this.brevo) {
+      try {
+        const senderEmail = process.env.EMAIL_FROM?.match(/<(.+)>/)?.[1]
+          || process.env.EMAIL_FROM
+          || 'rakffffsh9467543090@gmail.com';
+        await this.brevo.transactionalEmails.sendTransacEmail({
+          to: [{ email: to }],
+          sender: { email: senderEmail, name: 'LocalLink' },
+          subject,
+          htmlContent: html,
+        });
+        this.logger.log(`[Email] ✓ Brevo sent to ${to}`);
+        return;
+      } catch (err: any) {
+        this.logger.error(`[Email] Brevo failed: ${err.message}`);
+      }
+    }
+
+    // ── Resend API ────────────────────────────────────────────────────────
     if (this.emailMode === 'resend' && this.resend) {
       try {
         const { error } = await this.resend.emails.send({
-          from: this.fromAddress,
-          to,
-          subject,
-          html,
+          from: this.fromAddress, to, subject, html,
         });
-        if (error) {
-          this.logger.error(`[Email] Resend error: ${JSON.stringify(error)}`);
-        } else {
-          this.logger.log(`[Email] ✓ Resend sent to ${to}`);
-        }
+        if (error) this.logger.error(`[Email] Resend error: ${JSON.stringify(error)}`);
+        else this.logger.log(`[Email] ✓ Resend sent to ${to}`);
         return;
       } catch (err: any) {
         this.logger.error(`[Email] Resend failed: ${err.message}`);
@@ -110,7 +141,7 @@ export class NotificationsService implements OnModuleInit {
         this.logger.log(`[Email] ✓ SMTP sent to ${to}`);
         return;
       } catch (err: any) {
-        this.logger.error(`[Email] SMTP send failed: ${err.message}`);
+        this.logger.error(`[Email] SMTP failed: ${err.message}`);
       }
     }
 
