@@ -15,7 +15,7 @@ import {
 } from '@nestjs/common';
 import { AuthGuard } from '@nestjs/passport';
 import { FileInterceptor } from '@nestjs/platform-express';
-import { Throttle } from '@nestjs/throttler';
+import { Throttle, SkipThrottle } from '@nestjs/throttler';
 import type { Request, Response } from 'express';
 
 import { CurrentUser } from '../common/decorators/current-user.decorator';
@@ -49,7 +49,7 @@ export class AuthController {
   }
 
   @Post('resend-verification')
-  @Throttle({ default: { limit: 5, ttl: 300000 } })
+  @SkipThrottle()
   @HttpCode(HttpStatus.OK)
   resendVerification(@Body() body: { email: string }) {
     return this.authService.resendVerificationEmail(body.email);
@@ -63,14 +63,14 @@ export class AuthController {
   }
 
   @Post('forgot-password')
-  @Throttle({ default: { limit: 5, ttl: 300000 } })
+  @SkipThrottle()
   @HttpCode(HttpStatus.OK)
   forgotPassword(@Body() body: ForgotPasswordDto) {
     return this.authService.forgotPassword(body);
   }
 
   @Post('reset-password')
-  @Throttle({ default: { limit: 5, ttl: 300000 } })
+  @SkipThrottle()
   @HttpCode(HttpStatus.OK)
   resetPassword(@Body() body: ResetPasswordDto) {
     return this.authService.resetPassword(body);
