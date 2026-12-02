@@ -29,16 +29,7 @@ export class NotificationsService implements OnModuleInit {
   ) {}
 
   async onModuleInit() {
-    // ── Priority 1: Resend API (HTTP, works on all hosts, no port issues) ─
-    const resendKey = process.env.RESEND_API_KEY?.trim();
-    if (resendKey) {
-      this.resend = new Resend(resendKey);
-      this.emailMode = 'resend';
-      this.logger.log('[Email] Resend API ready ✓');
-      return;
-    }
-
-    // ── Priority 2: SMTP ──────────────────────────────────────────────────
+    // ── Priority 1: SMTP (Brevo/any provider — works on Render port 587) ─
     const smtpHost = process.env.SMTP_HOST?.trim();
     const smtpUser = process.env.SMTP_USER?.trim();
     const smtpPass = process.env.SMTP_PASS?.trim();
@@ -65,8 +56,17 @@ export class NotificationsService implements OnModuleInit {
       }
     }
 
+    // ── Priority 2: Resend API (HTTP, no ports needed) ─────────────────
+    const resendKey = process.env.RESEND_API_KEY?.trim();
+    if (resendKey) {
+      this.resend = new Resend(resendKey);
+      this.emailMode = 'resend';
+      this.logger.log('[Email] Resend API ready ✓');
+      return;
+    }
+
     this.emailMode = 'disabled';
-    this.logger.error('[Email] ⚠️  No email transport. Set RESEND_API_KEY in Render env vars.');
+    this.logger.error('[Email] ⚠️  No email transport. Set SMTP_HOST/SMTP_USER/SMTP_PASS or RESEND_API_KEY.');
   }
 
   private get fromAddress(): string {
