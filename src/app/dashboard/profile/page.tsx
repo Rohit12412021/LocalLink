@@ -4,6 +4,7 @@ import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { categories } from "@/data/categories";
+import { sanitizeMediaUrl } from "@/lib/url";
 import { motion } from "framer-motion";
 import {
   Camera, MapPin, Briefcase, Star, Shield, Award,
@@ -130,8 +131,8 @@ export default function ProviderProfilePage() {
           {/* Avatar */}
           <div className="relative shrink-0">
             <div className="relative group">
-              {provider.avatarUrl ? (
-                <img src={provider.avatarUrl} alt={provider.name} className="h-32 w-32 rounded-2xl object-cover object-center shadow-lg" />
+              {sanitizeMediaUrl(provider.avatarUrl) ? (
+                <img src={sanitizeMediaUrl(provider.avatarUrl)!} alt={provider.name} className="h-32 w-32 rounded-2xl object-cover object-center shadow-lg" />
               ) : (
                 <div className="flex h-32 w-32 items-center justify-center rounded-2xl bg-brand-soft text-4xl font-bold text-brand shadow-lg">
                   {provider.name.charAt(0)}

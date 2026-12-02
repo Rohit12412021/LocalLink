@@ -1,8 +1,8 @@
 "use client";
 
 import Image from "next/image";
-
 import { cn } from "@/lib/utils";
+import { sanitizeMediaUrl } from "@/lib/url";
 
 function initialsOf(name: string): string {
   return name
@@ -28,11 +28,13 @@ export function Avatar({ name, src, size = "md", className }: AvatarProps) {
     xl: "avatar-xl",
   }[size];
 
-  if (src) {
+  const cleanSrc = sanitizeMediaUrl(src);
+
+  if (cleanSrc) {
     return (
       <span className={cn("avatar", sizeClass, className)}>
         <Image
-          src={src}
+          src={cleanSrc}
           alt={name}
           width={128}
           height={128}
