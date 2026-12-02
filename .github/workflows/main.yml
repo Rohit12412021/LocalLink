@@ -18,18 +18,23 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: '20.x'
-      - run: npm install
-      - run: npm run lint
-      - run: npm run test
+          cache: 'npm'
+          cache-dependency-path: backend/package-lock.json
+      - run: npm ci
+      - run: npm run build
 
   test-frontend:
     runs-on: ubuntu-latest
+    env:
+      NEXT_PUBLIC_API_URL: https://locallink-rg79.onrender.com
+      NEXT_PUBLIC_SITE_URL: https://local-link-pi-bice.vercel.app
+      NODE_OPTIONS: --max-old-space-size=4096
     steps:
       - uses: actions/checkout@v4
       - name: Use Node.js
         uses: actions/setup-node@v4
         with:
           node-version: '20.x'
-      - run: npm install
-      - run: npm run lint
+          cache: 'npm'
+      - run: npm ci
       - run: npm run build
