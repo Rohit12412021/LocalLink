@@ -44,18 +44,19 @@ export class NotificationsService implements OnModuleInit {
     const smtpPass = process.env.SMTP_PASS?.trim();
 
     if (smtpHost && smtpUser && smtpPass) {
+      // smtp4.gmail.com is Gmail's IPv4-only alias — avoids ENETUNREACH on Render (IPv6 blocked)
+      const resolvedHost = smtpHost === 'smtp.gmail.com' ? 'smtp4.gmail.com' : smtpHost;
       try {
         const transport = nodemailer.createTransport({
-          host: smtpHost,
+          host: resolvedHost,
           port: Number(process.env.SMTP_PORT || 587),
-          secure: process.env.SMTP_SECURE === 'true', // false for 587 STARTTLS, true for 465 SSL
+          secure: process.env.SMTP_SECURE === 'true',
           auth: { user: smtpUser, pass: smtpPass },
           connectionTimeout: 15000,
           greetingTimeout: 15000,
           socketTimeout: 20000,
           pool: false,
-          // Force IPv4 to avoid ENETUNREACH on IPv6-restricted hosts (Render)
-          family: 4,
+          tls: { rejectUnauthorized: false },
         } as any);
         await transport.verify();
         this.transporter = transport;
