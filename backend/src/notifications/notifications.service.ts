@@ -47,15 +47,16 @@ export class NotificationsService implements OnModuleInit {
       try {
         const transport = nodemailer.createTransport({
           host: smtpHost,
-          port: Number(process.env.SMTP_PORT || 465),
-          secure: process.env.SMTP_SECURE !== 'false',
+          port: Number(process.env.SMTP_PORT || 587),
+          secure: process.env.SMTP_SECURE === 'true', // false for 587 STARTTLS, true for 465 SSL
           auth: { user: smtpUser, pass: smtpPass },
-          connectionTimeout: 10000,
-          greetingTimeout: 10000,
-          socketTimeout: 15000,
-          // Do NOT pool — fresh connection per email is more reliable
+          connectionTimeout: 15000,
+          greetingTimeout: 15000,
+          socketTimeout: 20000,
           pool: false,
-        });
+          // Force IPv4 to avoid ENETUNREACH on IPv6-restricted hosts (Render)
+          family: 4,
+        } as any);
         await transport.verify();
         this.transporter = transport;
         this.emailMode = 'smtp';
